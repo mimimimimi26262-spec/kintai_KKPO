@@ -131,6 +131,14 @@ fieldset.wage legend{font-size:.85rem;color:var(--ink);padding:0 4px;font-weight
 fieldset.wage input{width:120px}
 fieldset.hw{grid-column:1/-1;border:1px solid var(--rule);border-radius:4px;padding:10px 12px;margin:0;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
 fieldset.hw legend{font-size:.82rem;color:var(--muted);padding:0 4px}
+.chol{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:6px}
+.chol li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--rule-soft);border-radius:4px;font-size:.92rem}
+.chol li .nm{font-weight:500;min-width:6em}
+.chol li .rg{color:var(--muted)}
+.chol li .del{margin-left:auto}
+.chadd{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;width:100%}
+.chadd input[type=text]{width:150px}
+.chadd input[type=date]{width:auto}
 .dnote{font-size:.85rem;color:var(--muted);margin:-6px 0 12px}
 
 dialog{border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);padding:0;width:min(460px,calc(100% - 24px))}
@@ -234,7 +242,7 @@ dialog h3{margin:0 0 14px;font-size:1.05rem}
       <dt>標準勤務</dt><dd>9:00〜18:00（休憩1時間、8時間）</dd>
       <dt>フレキシブルタイム</dt><dd>5:00〜22:00</dd>
       <dt>深夜労働</dt><dd>22:00〜5:00の勤務を自動で集計</dd>
-      <dt>休日</dt><dd>土・日・祝日。休日出勤は振替休日か休日手当（1日8,000円。割増賃金がこれを超えたら差額も支給）</dd>
+      <dt>休日</dt><dd>土・日・祝日・会社休日（下の「会社休日」で設定）。休日出勤は振替休日か休日手当（1日8,000円。割増賃金がこれを超えたら差額も支給）</dd>
       <dt>時間外</dt><dd>月60時間まで25%、月60時間超50%、年間360時間超（12/21起算）40%。重なる分は高い率</dd>
       <dt>有給休暇</dt><dd>1日＝標準時間（8時間）、半休＝4時間を働いたものとして総労働時間に数える（法定外の時間外には含めない）</dd>
       <dt>出張</dt><dd>移動と業務を分けて記録（どちらも労働時間）。100km以上または宿泊を伴う出張は手当1日3,000円</dd>
@@ -283,6 +291,19 @@ dialog h3{margin:0 0 14px;font-size:1.05rem}
       <span class="hint" style="margin:0">「出張」にチェックした日の数で計算します。100km以上または宿泊を伴う出張の日だけチェックしてください。</span>
     </fieldset>
     <p class="hint">基本給には手当を含めません。月平均所定労働時間は「(365 − 年間所定休日日数) × 1日の所定労働時間 ÷ 12」で自動計算します。時間外は総労働時間を超えた時間で、年間の時間外は1月度（12/21）から数えます。休日手当は1日ごとに定額と割増賃金を比べ、高いほうを計上します。</p>
+    <fieldset class="wage" id="cholBox">
+      <legend>会社休日（お盆休み・年末年始など）</legend>
+      <ul class="chol" id="cholList"></ul>
+      <div class="chadd">
+        <label class="f">名前<input type="text" id="chName" placeholder="例：お盆休み" maxlength="20"></label>
+        <label class="f">開始日<input type="date" id="chFrom"></label>
+        <label class="f">終了日<input type="date" id="chTo"></label>
+        <label class="c"><input type="checkbox" id="chRepeat" checked>毎年くり返す</label>
+        <button type="button" class="tool" id="chAdd">追加</button>
+      </div>
+      <span class="err" id="chErr" style="margin:0;width:100%"></span>
+      <span class="hint" style="margin:0">追加・削除するとすぐに反映され、所定労働日数と総労働時間（自動計算）からも外れます。この期間に出勤した日は休日出勤として扱います。特定の日だけ出勤日に戻したいときは、表の行から「出勤日」に切り替えてください。</span>
+    </fieldset>
     <div class="srow"><button class="primary" id="saveSettings">設定を保存</button></div>
     <fieldset class="wage" id="lockBox" hidden>
       <legend>パスコードロック</legend>
@@ -300,7 +321,7 @@ dialog h3{margin:0 0 14px;font-size:1.05rem}
       <span class="hint" id="bkMsg" style="margin:0"></span>
     </fieldset>
     <p class="hint">記録はこの端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、月に一度くらいバックアップを書き出しておくと安心です。Claude版の勤怠カードから書き出したファイルも読み込めます。</p>
-    <p class="hint">祝日は2026〜2027年分を登録済みです。年末年始などの会社休業日は、表の行から「休日」に切り替えると所定労働日数からも外れます。</p>
+    <p class="hint">祝日は2026〜2027年分を登録済みです。お盆休みや年末年始などの会社休日は、上の「会社休日」でまとめて設定できます。1日だけの休業日は、表の行から「休日」に切り替えても設定できます。</p>
   </details>
 </div>
 
@@ -658,7 +679,7 @@ const JP_HOL=new Set(["2026-01-01","2026-01-12","2026-02-11","2026-02-23","2026-
 const FLEX_START=5,FLEX_END=22; // フレキシブルタイム 5:00〜22:00、それ以外は深夜
 
 /* ---------- storage ---------- */
-const S={db:null,uid:null,months:{},settings:{mode:"auto",daily:8,target:160,startDay:21,targets:{},active:null,pay:{basis:"monthly",salary:0,avg:163.3,hourly:0,rIn:0,rOver:25,r60:50,rNight:25,rHol:35,holMode:"max",holFlat:8000,tripFlat:3000,rYear:40,yearLimit:360,yearHolidays:120,legalHol:"",v:2}},queues:{},downloads:null};
+const S={db:null,uid:null,months:{},settings:{mode:"auto",daily:8,target:160,startDay:21,targets:{},companyHol:[],active:null,pay:{basis:"monthly",salary:0,avg:163.3,hourly:0,rIn:0,rOver:25,r60:50,rNight:25,rHol:35,holMode:"max",holFlat:8000,tripFlat:3000,rYear:40,yearLimit:360,yearHolidays:120,legalHol:"",v:2}},queues:{},downloads:null};
 const LS="kintai:";
 /* 端末内保存：メモリ上の復号済みデータ（CACHE）を正とし、書き込み時にパスコードの鍵で暗号化する */
 const LOCK_KEY=LS+"lock";const CACHE={};let CKEY=null;const writeChain={};
@@ -739,7 +760,17 @@ const mdOf=key=>S.months[monthOf(key)];
 function leaveMin(r,key){if(!r||!r.leave||isHoliday(key))return 0;const d=S.settings.daily*60;return r.leave==="full"?d:(r.leave==="am"||r.leave==="pm")?d/2:0;}
 const LEAVE_LABEL={full:"有給",am:"午前半休",pm:"午後半休"};
 const recOf=key=>{const m=mdOf(key);return m?m.days[key]:null;};
-function natHol(key){const [y,m,d]=parseKey(key);const wd=new Date(y,m-1,d).getDay();return wd===0||wd===6||JP_HOL.has(key);}
+// 会社休日（お盆休み・年末年始など）。毎年くり返すものは月日で判定（12/29〜1/3のような年またぎも可）
+function companyHol(key){
+  const L=S.settings.companyHol||[];const md=key.slice(5);
+  for(const h of L){
+    if(!h||!h.from||!h.to)continue;
+    if(h.repeat){const f=h.from.slice(5),t=h.to.slice(5);if(f<=t?(md>=f&&md<=t):(md>=f||md<=t))return h.name||"会社休日";}
+    else if(key>=h.from&&key<=h.to)return h.name||"会社休日";
+  }
+  return null;
+}
+function natHol(key){const [y,m,d]=parseKey(key);const wd=new Date(y,m-1,d).getDay();return wd===0||wd===6||JP_HOL.has(key)||!!companyHol(key);}
 // 予定上の休日（振替で出勤日になる前の状態）
 function plannedHoliday(key,ovOverride){
   const md=mdOf(key);const ov=ovOverride!==undefined?ovOverride:(md&&md.cal[key]);
@@ -869,6 +900,7 @@ function chips(key,now){
   if(md&&md.furiOf[key])h+='<span class="chip off">振替休日（'+md2(md.furiOf[key])+'分）</span>';
   else if(!(r&&r.in)&&md&&md.cal[key]==="off")h+='<span class="chip off">休業日</span>';
   else if(!(r&&r.in)&&md&&md.cal[key]==="work")h+='<span class="chip off">出勤日</span>';
+  else if(!(r&&r.in)&&!(md&&md.cal[key])&&companyHol(key))h+='<span class="chip hol">'+esc(companyHol(key))+'</span>';
   if(r&&r.in&&nightMin(r,now)>0)h+='<span class="chip night">深夜</span>';
   return h;
 }
@@ -927,7 +959,7 @@ function renderMonth(){
     const [y,m,d]=parseKey(key);const md=mdOf(key)||{days:{},cal:{},furiOf:{}};
     const wd=new Date(y,m-1,d).getDay();const r=md.days[key];
     const ph=plannedHoliday(key);
-    const cls=[ph?(wd===6&&!JP_HOL.has(key)&&!md.cal[key]&&!md.furiOf[key]?"sat":"hday"):"",key===todayK?"today":""].join(" ").trim();
+    const cls=[ph?(wd===6&&!JP_HOL.has(key)&&!companyHol(key)&&!md.cal[key]&&!md.furiOf[key]?"sat":"hday"):"",key===todayK?"today":""].join(" ").trim();
     let tIn='<span class="dim">—</span>',tOut="",tB="",tM="",tW="",tN="";
     if(r&&r.in){
       tIn='<span class="stamp dot">'+hm(r.in)+"</span>";
@@ -1198,6 +1230,25 @@ function fillStartDayUI(){
 }
 function syncModeUI(){const a=$("setMode").value==="auto";$("wDaily").hidden=!a;$("wTarget").hidden=a;}
 $("setMode").addEventListener("change",syncModeUI);
+function renderCompanyHol(){
+  const L=S.settings.companyHol||[];const ul=$("cholList");
+  if(!L.length){ul.innerHTML='<li class="rg" style="border-style:dashed">まだ登録されていません</li>';return;}
+  const f=(d,rp)=>{const [y,m,dd]=parseKey(d);return (rp?"":y+"/")+m+"/"+dd;};
+  ul.innerHTML=L.map((h,i)=>'<li><span class="nm">'+esc(h.name||"会社休日")+'</span><span class="rg dot">'+f(h.from,h.repeat)+'〜'+f(h.to,h.repeat)+'</span>'+(h.repeat?'<span class="chip off">毎年</span>':'')+'<button type="button" class="danger del" data-i="'+i+'">削除</button></li>').join("");
+}
+$("cholList").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;
+  S.settings.companyHol.splice(Number(b.dataset.i),1);saveSettings();renderCompanyHol();renderAll();});
+$("chAdd").onclick=()=>{
+  const name=$("chName").value.trim(),from=$("chFrom").value,to=$("chTo").value||from,repeat=$("chRepeat").checked;
+  $("chErr").textContent="";
+  if(!from)return $("chErr").textContent="開始日を選んでください。";
+  if(!repeat&&to<from)return $("chErr").textContent="終了日は開始日以降にしてください。";
+  if(repeat&&to<from&&!(from.slice(0,4)<to.slice(0,4)||from.slice(5)>to.slice(5)))return $("chErr").textContent="終了日は開始日以降にしてください。";
+  S.settings.companyHol=S.settings.companyHol||[];S.settings.companyHol.push({name:name||"会社休日",from,to,repeat});
+  S.settings.companyHol.sort((a,b)=>(a.repeat?a.from.slice(5):a.from).localeCompare(b.repeat?b.from.slice(5):b.from));
+  saveSettings();$("chName").value="";$("chFrom").value="";$("chTo").value="";renderCompanyHol();renderAll();
+};
+$("chFrom").addEventListener("change",()=>{if(!$("chTo").value||$("chTo").value<$("chFrom").value)$("chTo").value=$("chFrom").value;});
 $("saveSettings").onclick=async()=>{
   const newSd=Number($("setStartDay").value)||1;const sdChanged=newSd!==startDay();S.settings.startDay=newSd;
   S.settings.mode=$("setMode").value;
@@ -1310,10 +1361,10 @@ $("bkFile").addEventListener("change",async()=>{
   }
   if(b.settings){const x=b.settings;
     if(x.mode==="auto"||x.mode==="fixed")S.settings.mode=x.mode;if(typeof x.daily==="number")S.settings.daily=x.daily;if(typeof x.target==="number")S.settings.target=x.target;
-    if(typeof x.startDay==="number")S.settings.startDay=x.startDay;if(x.targets&&typeof x.targets==="object")S.settings.targets=Object.assign(S.settings.targets||{},x.targets);
+    if(typeof x.startDay==="number")S.settings.startDay=x.startDay;if(x.targets&&typeof x.targets==="object")S.settings.targets=Object.assign(S.settings.targets||{},x.targets);if(Array.isArray(x.companyHol))S.settings.companyHol=x.companyHol;
     if(x.pay&&typeof x.pay==="object"){Object.assign(S.settings.pay,x.pay);if(!(x.pay.v>=2)){S.settings.pay.holMode="max";S.settings.pay.v=2;}}
     if(!S.settings.active&&x.active)S.settings.active=x.active;
-    saveSettings();fillPayUI();$("setTarget").value=S.settings.target;$("setDaily").value=S.settings.daily;$("setMode").value=S.settings.mode;syncModeUI();fillStartDayUI();
+    saveSettings();fillPayUI();renderCompanyHol();$("setTarget").value=S.settings.target;$("setDaily").value=S.settings.daily;$("setMode").value=S.settings.mode;syncModeUI();fillStartDayUI();
     viewMonth=periodOf(dayKey(new Date()));await loadPeriod(viewMonth);
   }
   if(S.settings.active)await loadMonth(monthOf(S.settings.active));
@@ -1332,7 +1383,7 @@ async function xlsxData(year,includePay){
     for(const key of ds){
       const [yy,mm,d]=parseKey(key);const md=mdOf(key);const r=md.days[key];const dt=new Date(yy,mm-1,d);const mid=dt.getTime();
       const kind=md.furiOf[key]?"振替休日":isHoliday(key)?"休日":"出勤日";
-      const row={serial:(Date.UTC(yy,mm-1,d)-Date.UTC(1899,11,30))/86400000,wd:WD[dt.getDay()]+(JP_HOL.has(key)?"・祝":""),kind,trip:!!(r&&r.trip),tripPay:true,note:(r&&r.note)||"",inT:null,outT:null,brk:0,move:0,hol:"",leave:(r&&r.leave&&!isHoliday(key))?LEAVE_LABEL[r.leave]:""};
+      const row={serial:(Date.UTC(yy,mm-1,d)-Date.UTC(1899,11,30))/86400000,wd:WD[dt.getDay()]+(JP_HOL.has(key)?"・祝":companyHol(key)?"・休":""),kind,trip:!!(r&&r.trip),tripPay:true,note:(r&&r.note)||"",inT:null,outT:null,brk:0,move:0,hol:"",leave:(r&&r.leave&&!isHoliday(key))?LEAVE_LABEL[r.leave]:""};
       if(r&&r.in){
         const t=ms=>Math.round((ms-mid)/60000)/1440;
         row.inT=t(r.in);row.outT=r.out?t(r.out):null;
@@ -1433,8 +1484,8 @@ async function init(){
   let s=null;
   if(S.db){try{const x=await ref("settings").get();if(x.exists)s=clone(x.data());}catch(e){}}
   else s=lsGet("settings");
-  if(s){if(s.mode==="auto"||s.mode==="fixed")S.settings.mode=s.mode;if(typeof s.daily==="number")S.settings.daily=s.daily;if(typeof s.target==="number")S.settings.target=s.target;if(typeof s.startDay==="number")S.settings.startDay=s.startDay;if(s.targets&&typeof s.targets==="object")S.settings.targets=s.targets;S.settings.active=s.active||null;if(s.pay&&typeof s.pay==="object"){Object.assign(S.settings.pay,s.pay);if(!(s.pay.v>=2)){S.settings.pay.holMode="max";S.settings.pay.v=2;}}}
-  fillPayUI();
+  if(s){if(s.mode==="auto"||s.mode==="fixed")S.settings.mode=s.mode;if(typeof s.daily==="number")S.settings.daily=s.daily;if(typeof s.target==="number")S.settings.target=s.target;if(typeof s.startDay==="number")S.settings.startDay=s.startDay;if(s.targets&&typeof s.targets==="object")S.settings.targets=s.targets;if(Array.isArray(s.companyHol))S.settings.companyHol=s.companyHol;S.settings.active=s.active||null;if(s.pay&&typeof s.pay==="object"){Object.assign(S.settings.pay,s.pay);if(!(s.pay.v>=2)){S.settings.pay.holMode="max";S.settings.pay.v=2;}}}
+  fillPayUI();renderCompanyHol();
   $("setTarget").value=S.settings.target;$("setDaily").value=S.settings.daily;$("setMode").value=S.settings.mode;syncModeUI();
   fillStartDayUI();
   const now=new Date();viewMonth=periodOf(dayKey(now));
