@@ -1,6 +1,6 @@
 // 勤怠カード service worker：アプリ本体をキャッシュして、電波がなくても開けるようにする
-const VERSION = "kintai-v10";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest",
+const VERSION = "kintai-v11";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./holidays.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png"];
 

@@ -242,7 +242,7 @@ dialog h3{margin:0 0 14px;font-size:1.05rem}
       <dt>標準勤務</dt><dd>9:00〜18:00（休憩1時間、8時間）</dd>
       <dt>フレキシブルタイム</dt><dd>5:00〜22:00</dd>
       <dt>深夜労働</dt><dd>22:00〜5:00の勤務を自動で集計</dd>
-      <dt>休日</dt><dd>土・日・祝日・会社休日（下の「会社休日」で設定）。休日出勤は振替休日か休日手当（1日8,000円。割増賃金がこれを超えたら差額も支給）</dd>
+      <dt>休日</dt><dd>土・日・祝日・会社休日（会社共通のものは自動で配信、個人の分は下の「会社休日」で追加）。休日出勤は振替休日か休日手当（1日8,000円。割増賃金がこれを超えたら差額も支給）</dd>
       <dt>時間外</dt><dd>月60時間まで25%、月60時間超50%、年間360時間超（12/21起算）40%。重なる分は高い率</dd>
       <dt>有給休暇</dt><dd>1日＝標準時間（8時間）、半休＝4時間を働いたものとして総労働時間に数える（法定外の時間外には含めない）</dd>
       <dt>出張</dt><dd>移動と業務を分けて記録（どちらも労働時間）。100km以上または宿泊を伴う出張は手当1日3,000円</dd>
@@ -293,12 +293,15 @@ dialog h3{margin:0 0 14px;font-size:1.05rem}
     <p class="hint">基本給には手当を含めません。月平均所定労働時間は「(365 − 年間所定休日日数) × 1日の所定労働時間 ÷ 12」で自動計算します。時間外は総労働時間を超えた時間で、年間の時間外は1月度（12/21）から数えます。休日手当は1日ごとに定額と割増賃金を比べ、高いほうを計上します。</p>
     <fieldset class="wage" id="cholBox">
       <legend>会社休日（お盆休み・年末年始など）</legend>
+      <span class="hint" style="margin:0;width:100%;color:var(--ink)">会社で決まっている休日（全員共通・自動で更新）</span>
+      <ul class="chol" id="orgHolList"></ul>
+      <span class="hint" style="margin:6px 0 0;width:100%;color:var(--ink)">自分で追加した休日（このスマホだけ）</span>
       <ul class="chol" id="cholList"></ul>
       <div class="chadd">
         <label class="f">名前<input type="text" id="chName" placeholder="例：お盆休み" maxlength="20"></label>
         <label class="f">開始日<input type="date" id="chFrom"></label>
         <label class="f">終了日<input type="date" id="chTo"></label>
-        <label class="c"><input type="checkbox" id="chRepeat" checked>毎年くり返す</label>
+        <label class="c"><input type="checkbox" id="chRepeat">毎年くり返す</label>
         <button type="button" class="tool" id="chAdd">追加</button>
       </div>
       <span class="err" id="chErr" style="margin:0;width:100%"></span>
@@ -761,8 +764,21 @@ function leaveMin(r,key){if(!r||!r.leave||isHoliday(key))return 0;const d=S.sett
 const LEAVE_LABEL={full:"有給",am:"午前半休",pm:"午後半休"};
 const recOf=key=>{const m=mdOf(key);return m?m.days[key]:null;};
 // 会社休日（お盆休み・年末年始など）。毎年くり返すものは月日で判定（12/29〜1/3のような年またぎも可）
+// 会社共通の休日：holidays.json（GitHubで管理）を読み込み、全員のアプリに配る
+let ORG_HOL=[];const ORG_KEY="kintai-orgHol";
+try{const c=JSON.parse(localStorage.getItem(ORG_KEY)||"null");if(c&&Array.isArray(c.holidays))ORG_HOL=c.holidays;}catch(e){}
+async function loadOrgHol(){
+  try{
+    const res=await fetch("holidays.json",{cache:"no-cache"});if(!res.ok)return false;
+    const j=await res.json();if(!j||!Array.isArray(j.holidays))return false;
+    const list=j.holidays.filter(h=>h&&/^\d{4}-\d{2}-\d{2}$/.test(h.from||"")&&/^\d{4}-\d{2}-\d{2}$/.test(h.to||h.from)).map(h=>({name:String(h.name||"会社休日"),from:h.from,to:h.to||h.from,repeat:!!h.repeat}));
+    const changed=JSON.stringify(list)!==JSON.stringify(ORG_HOL);ORG_HOL=list;
+    try{localStorage.setItem(ORG_KEY,JSON.stringify({holidays:list,at:Date.now()}));}catch(e){}
+    return changed;
+  }catch(e){return false;}
+}
 function companyHol(key){
-  const L=S.settings.companyHol||[];const md=key.slice(5);
+  const L=ORG_HOL.concat(S.settings.companyHol||[]);const md=key.slice(5);
   for(const h of L){
     if(!h||!h.from||!h.to)continue;
     if(h.repeat){const f=h.from.slice(5),t=h.to.slice(5);if(f<=t?(md>=f&&md<=t):(md>=f||md<=t))return h.name||"会社休日";}
@@ -1232,8 +1248,9 @@ function syncModeUI(){const a=$("setMode").value==="auto";$("wDaily").hidden=!a;
 $("setMode").addEventListener("change",syncModeUI);
 function renderCompanyHol(){
   const L=S.settings.companyHol||[];const ul=$("cholList");
-  if(!L.length){ul.innerHTML='<li class="rg" style="border-style:dashed">まだ登録されていません</li>';return;}
   const f=(d,rp)=>{const [y,m,dd]=parseKey(d);return (rp?"":y+"/")+m+"/"+dd;};
+  $("orgHolList").innerHTML=ORG_HOL.length?ORG_HOL.map(h=>'<li><span class="nm">'+esc(h.name)+'</span><span class="rg dot">'+f(h.from,h.repeat)+'〜'+f(h.to,h.repeat)+'</span>'+(h.repeat?'<span class="chip off">毎年</span>':'')+'<span class="chip hol" style="margin-left:auto">会社設定</span></li>').join(""):'<li class="rg" style="border-style:dashed">まだ配られていません</li>';
+  if(!L.length){ul.innerHTML='<li class="rg" style="border-style:dashed">まだ登録されていません</li>';return;}
   ul.innerHTML=L.map((h,i)=>'<li><span class="nm">'+esc(h.name||"会社休日")+'</span><span class="rg dot">'+f(h.from,h.repeat)+'〜'+f(h.to,h.repeat)+'</span>'+(h.repeat?'<span class="chip off">毎年</span>':'')+'<button type="button" class="danger del" data-i="'+i+'">削除</button></li>').join("");
 }
 $("cholList").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;
@@ -1492,6 +1509,7 @@ async function init(){
   const nx=new Date(now.getFullYear(),now.getMonth()+1,1);const nxk=nx.getFullYear()+"-"+pad(nx.getMonth()+1);
   await Promise.all([loadPeriod(viewMonth),loadMonth(nxk)]);
   loadYearBefore(viewMonth).then(()=>renderMonth());
+  loadOrgHol().then(ch=>{if(ch){renderCompanyHol();renderAll();}});
   if(S.settings.active)await loadMonth(monthOf(S.settings.active));
   $("app").classList.remove("loading");setSync("saved");
   renderAll();
